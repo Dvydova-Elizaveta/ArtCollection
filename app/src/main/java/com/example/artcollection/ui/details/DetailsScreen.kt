@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.artcollection.data.Artwork
-import com.example.artcollection.data.mockArtworks
 import com.example.artcollection.ui.collection.ArtworkItem
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
@@ -48,6 +47,8 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 
 val TimesNRFont = FontFamily(
@@ -61,9 +62,15 @@ val IdealistSansFont = FontFamily(
 @Composable
 fun DetailsScreen(
     artworkId: Int,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    viewModel: DetailViewModel = viewModel()
 ) {
-    val artwork = mockArtworks.find { it.id == artworkId }
+    LaunchedEffect(artworkId) {
+        viewModel.loadArtwork(artworkId)
+    }
+    val artwork = viewModel.artwork
+
+    //val artwork = mockArtworks.find { it.id == artworkId }
 
     if (artwork == null) {
         Text("Произведение не найдено")
