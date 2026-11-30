@@ -22,7 +22,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.artcollection.data.Artwork
-import com.example.artcollection.data.mockArtworks
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
@@ -33,6 +32,8 @@ import com.example.artcollection.ui.theme.BackgroundColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.artcollection.ui.theme.GrayTextColor
 import com.example.artcollection.ui.theme.TimesNRFont
 import com.example.artcollection.ui.theme.IdealistSansFont
@@ -41,8 +42,11 @@ import com.example.artcollection.ui.theme.IdealistSansFont
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionScreen (
-    onOpenDetails: (Int) -> Unit
+    onOpenDetails: (Int) -> Unit,
+    viewModel: ListViewModel = viewModel()
 ) {
+    val artworks = viewModel.artworks
+
     Scaffold(
         topBar = {
             Column {
@@ -77,7 +81,7 @@ fun CollectionScreen (
                 .padding(innerPadding)
                 .padding(8.dp)
         ) {
-            items(mockArtworks) {
+            items(artworks) {
                 artwork ->
                 ArtworkItem(
                     artwork = artwork,
