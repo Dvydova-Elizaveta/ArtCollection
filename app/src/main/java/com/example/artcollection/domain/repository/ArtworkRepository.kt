@@ -15,6 +15,7 @@ interface ArtworkRepository {
 
     suspend fun searchArtworks(
         filter: ArtworkFilter,
+        page: Int,
         limit: Int
-    ): List<ArtworkModel>
+    ): ArtworkPage
 }

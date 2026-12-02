@@ -11,11 +11,13 @@ import com.example.artcollection.presentation.details.DetailsErrorScreen
 import com.example.artcollection.presentation.favorites.FavoriteScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.example.artcollection.domain.model.ArtworkFilter
 import com.example.artcollection.presentation.collection.ArtworksViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 
 @Composable
@@ -33,38 +35,6 @@ fun AppNavigation(navController: NavHostController, onBottomBarVisibilityChange:
             onBottomBarVisibilityChange(true)
             val viewModel: ArtworksViewModel = hiltViewModel(backStackEntry)
 
-            LaunchedEffect(currentBackStackEntry) {
-                if (currentBackStackEntry?.destination?.route == "collection") {
-
-                    val handle = backStackEntry.savedStateHandle
-
-                    if (handle.get<Boolean>("clearArtworkFilters") == true) {
-                        handle.remove<Boolean>("clearArtworkFilters")
-                        handle.remove<String>("artist")
-                        handle.remove<String>("title")
-                        handle.remove<String>("artworkType")
-
-                        viewModel.clearFilters()
-
-                    } else if (
-                        handle.contains("artist") ||
-                        handle.contains("title") ||
-                        handle.contains("artworkType")
-                    ) {
-                        val filter = ArtworkFilter(
-                            artist = handle.get<String>("artist") ?: "",
-                            title = handle.get<String>("title") ?: "",
-                            artworkType = handle.get<String>("artworkType")
-                        )
-
-                        handle.remove<String>("artist")
-                        handle.remove<String>("title")
-                        handle.remove<String>("artworkType")
-
-                        viewModel.applyFilters(filter)
-                    }
-                }
-            }
 
             CollectionScreen(
                 onOpenDetails = { artworkId ->
@@ -77,32 +47,32 @@ fun AppNavigation(navController: NavHostController, onBottomBarVisibilityChange:
             )
         }
 
-        composable("filters") {
+        composable("filters") { backStackEntry ->
             onBottomBarVisibilityChange(false)
+
+            val collectionEntry = remember(backStackEntry) {
+                navController.getBackStackEntry("collection")
+            }
+
+            val viewModel: ArtworksViewModel = hiltViewModel(collectionEntry)
+
+            val activeFilter by viewModel.activeFilter.collectAsStateWithLifecycle()
+
             ArtworkFiltersScreen(
+                initialFilter = activeFilter,
                 onApplyFilters = { filter ->
-                    navController.previousBackStackEntry
-                        ?.savedStateHandle
-                        ?.apply {
-                            set("artist", filter.artist)
-                            set("title", filter.title)
-                            set("artworkType", filter.artworkType)
-                        }
+                    viewModel.applyFilters(filter)
 
                     navController.popBackStack()
                 },
                 onClearFilters = {
-                    navController.previousBackStackEntry
-                        ?.savedStateHandle
-                        ?.set("clearArtworkFilters", true)
+                    viewModel.clearFilters()
 
                     navController.popBackStack()
                 },
                 onBack = {
                     navController.popBackStack()
                 }
-
-
             )
         }
 

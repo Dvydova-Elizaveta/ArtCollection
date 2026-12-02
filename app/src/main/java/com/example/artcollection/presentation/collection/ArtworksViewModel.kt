@@ -3,7 +3,9 @@ package com.example.artcollection.presentation.collection
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.artcollection.data.local.FilterBadgeCache
 import com.example.artcollection.domain.model.ArtworkFilter
+import com.example.artcollection.domain.repository.FilterRepository
 import com.example.artcollection.domain.usecases.GetArtworkUseCase
 import com.example.artcollection.domain.usecases.SearchArtworkUseCase
 import com.example.artcollection.domain.usecases.impl.GetArtworkUseCaseImpl
@@ -13,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -20,7 +23,9 @@ import kotlin.coroutines.cancellation.CancellationException
 @HiltViewModel
 class ArtworksViewModel @Inject constructor(
     private val getArtworkUseCase: GetArtworkUseCase,
-    private val searchArtworkUseCase: SearchArtworkUseCase
+    private val searchArtworkUseCase: SearchArtworkUseCase,
+    private val filterRepository: FilterRepository,
+    private val filterBadgeCache: FilterBadgeCache
 ) : ViewModel() {
 
     private val _uiState =
@@ -44,12 +49,28 @@ class ArtworksViewModel @Inject constructor(
     private var requestJob: Job? = null
     private var requestId = 0
 
+    val shouldShowBadge: StateFlow<Boolean> =
+        filterBadgeCache.shouldShowBadge
+
     init {
-        loadNextPage()
+        viewModelScope.launch {
+            val savedFilter = filterRepository.filters.first()
+
+            val hasSavedFilters =
+                savedFilter.artist.isNotBlank() ||
+                        savedFilter.title.isNotBlank() ||
+                        !savedFilter.artworkType.isNullOrBlank()
+
+            if (hasSavedFilters) {
+                applyFilters(savedFilter)
+            } else {
+                loadNextPage()
+            }
+        }
     }
 
     fun loadNextPage() {
-        if (isLoading || !hasNextPage || isFiltering) return
+        if (isLoading || !hasNextPage) return
 
         Log.d(
             "ArtworksViewModel",
@@ -79,10 +100,20 @@ class ArtworksViewModel @Inject constructor(
             try {
                 val nextPage = currentPage + 1
 
-                val result = getArtworkUseCase.getArtwork(
-                    page = nextPage,
-                    limit = 10
-                )
+                val filter = _activeFilter.value
+
+                val result = if (filter != null) {
+                    searchArtworkUseCase.searchArtworks(
+                        filter = filter,
+                        page = nextPage,
+                        limit = 10
+                    )
+                } else {
+                    getArtworkUseCase.getArtwork(
+                        page = nextPage,
+                        limit = 10
+                    )
+                }
 
                 currentPage = result.currentPage
                 hasNextPage = result.hasNextPage
@@ -129,8 +160,15 @@ class ArtworksViewModel @Inject constructor(
 
         _activeFilter.value = normalizedFilter
 
+        filterBadgeCache.setShouldShowBadge(
+            normalizedFilter.artist.isNotBlank() ||
+                    normalizedFilter.title.isNotBlank() ||
+                    !normalizedFilter.artworkType.isNullOrBlank()
+        )
+
         isFiltering = true
-        hasNextPage = false
+        currentPage = 0
+        hasNextPage = true
 
         val currentRequestId = ++requestId
 
@@ -139,19 +177,22 @@ class ArtworksViewModel @Inject constructor(
             _uiState.value = ArtworksUiState.Loading
 
             try {
+                filterRepository.saveFilters(normalizedFilter)
+
                 val result = searchArtworkUseCase.searchArtworks(
-                    filter = filter,
+                    filter = normalizedFilter,
+                    page = currentPage,
                     limit = 20
                 )
 
                 Log.d(
                     "ArtworkApiSEARCH",
-                    "Найдено произведений: ${result.size}"
+                    "Найдено произведений: ${result.artworks.size}"
                 )
 
                 _uiState.value = ArtworksUiState.Content(
-                    artworks = result,
-                    hasNextPage = false
+                    artworks = result.artworks,
+                    hasNextPage = hasNextPage
                 )
 
             } catch (e: CancellationException) {
@@ -179,48 +220,23 @@ class ArtworksViewModel @Inject constructor(
         currentPage = 0
         hasNextPage = true
 
-        loadNextPage()
-    }
+        _activeFilter.value = null
+        _uiState.value = ArtworksUiState.Loading
 
-    fun testFilters() {
+        filterBadgeCache.setShouldShowBadge(false)
+
         viewModelScope.launch {
-            Log.d("ArtworkApiTEST", "========== НАЧАЛО ТЕСТА ==========")
-
-            val filter = ArtworkFilter(
-                artist = "",
-                title = "Night",
-                artworkType = "Painting"
-            )
-
-            Log.d("ArtworkApiTEST", "Параметры фильтра: $filter")
-
             try {
-                val result = searchArtworkUseCase.searchArtworks(
-                    filter = filter,
-                    limit = 10
-                )
+                filterRepository.clearFilters()
 
-                Log.d("ArtworkApiTEST", "Количество результатов: ${result.size}")
-
-                result.forEach { artwork ->
-                    Log.d(
-                        "ArtworkApiTEST",
-                        """
-                    ID: ${artwork.id}
-                    Название: ${artwork.title}
-                    Художник: ${artwork.artist}
-                    Тип: ${artwork.type}
-                    -------------------------
-                    """.trimIndent()
-                    )
-                }
-
-                Log.d("ArtworkApiTEST", "========== ТЕСТ ЗАВЕРШЁН ==========")
+                loadNextPage()
 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("ArtworkApiTEST", "Ошибка тестирования фильтров", e)
+                _uiState.value = ArtworksUiState.Error(
+                    message = e.message ?: "Не удалось сбросить фильтры"
+                )
             }
         }
     }

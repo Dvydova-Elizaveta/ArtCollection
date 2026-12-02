@@ -64,10 +64,9 @@ class ArtworkRemoteDateScore @Inject constructor(
             throw e
         }
     }
-
-
     suspend fun searchArtworks(
         filter: ArtworkFilter,
+        page: Int,
         limit: Int
     ): ArtworkResponseDto {
 
@@ -92,6 +91,7 @@ class ArtworkRemoteDateScore @Inject constructor(
         try {
             val response = httpClient.get(url) {
                 parameter("q", searchQuery)
+                parameter("page", page)
                 parameter("limit", limit)
                 parameter(
                     "fields",
@@ -112,7 +112,6 @@ class ArtworkRemoteDateScore @Inject constructor(
             throw e
         }
     }
-
 
     companion object {
         private const val GET_ARTWORK_PATH = "https://api.artic.edu/api/v1/artworks"

@@ -37,9 +37,22 @@ class ArtworkRepositoryImpl @Inject constructor(
 
     override suspend fun searchArtworks(
         filter: ArtworkFilter,
+        page: Int,
         limit: Int
-    ) =  artworkRemoteDateScore.searchArtworks(filter, limit)
-        .data
-        .map {it.mapToDomainModel()}
+    ): ArtworkPage {
+        val response = artworkRemoteDateScore.searchArtworks(
+            filter = filter,
+            page = page,
+            limit = limit
+        )
+
+        return ArtworkPage(
+            artworks = response.data.map {
+                it.mapToDomainModel()
+            },
+            currentPage = response.pagination?.currentPage ?: page,
+            totalPages = response.pagination?.totalPages ?: page
+        )
+    }
 
 }

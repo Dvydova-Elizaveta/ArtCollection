@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,14 +31,22 @@ import com.example.artcollection.domain.model.ArtworkFilter
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArtworkFiltersScreen(
+    initialFilter: ArtworkFilter?,
     onApplyFilters: (ArtworkFilter) -> Unit,
     onClearFilters: () -> Unit,
     onBack: () -> Unit
 ) {
-    var artist by rememberSaveable { mutableStateOf("") }
-    var title by rememberSaveable { mutableStateOf("") }
-    var artworkType by rememberSaveable { mutableStateOf<String?>(null) }
+    var artist by rememberSaveable {
+        mutableStateOf(initialFilter?.artist ?: "")
+    }
 
+    var title by rememberSaveable {
+        mutableStateOf(initialFilter?.title ?: "")
+    }
+
+    var artworkType by rememberSaveable {
+        mutableStateOf(initialFilter?.artworkType)
+    }
     var expanded by remember { mutableStateOf(false) }
 
     val artworkTypes = listOf(
@@ -47,13 +59,20 @@ fun ArtworkFiltersScreen(
         "Ceramics"
     )
 
+    val isFilterEmpty = artist.isBlank() &&
+            title.isBlank() &&
+            artworkType.isNullOrBlank()
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Фильтры") },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text("Назад")
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Назад"
+                        )
                     }
                 }
             )
@@ -134,7 +153,8 @@ fun ArtworkFiltersScreen(
                         )
                     )
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isFilterEmpty
             ) {
                 Text("Применить фильтры")
             }
